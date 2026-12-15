@@ -20,7 +20,12 @@ jobs:
           node-version: 20
 
       - name: Install dependencies
-        run: npm ci || npm install
+        run: |
+          if [ -f "package-lock.json" ]; then
+            npm ci
+          else
+            npm install
+          fi
 
       - name: Build web assets if script exists
         run: |
@@ -32,7 +37,7 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
+          java-version: 21
 
       - name: Add or sync Android platform
         run: |
@@ -50,5 +55,5 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: visao-v41-apk
+          name: visao-ia-apk-debug
           path: android/app/build/outputs/apk/debug/app-debug.apk
