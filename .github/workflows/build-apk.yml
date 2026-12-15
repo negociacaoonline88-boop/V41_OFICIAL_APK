@@ -27,6 +27,18 @@ jobs:
             npm install
           fi
 
+      - name: Prepare dist directory
+        run: |
+          mkdir -p dist
+          if [ -f "index.html" ]; then
+            cp -r . dist/ 2>/dev/null || true
+          elif [ -d "src" ]; then
+            cp -r src/* dist/ 2>/dev/null || true
+          else
+            echo "<h1>Visão V41</h1>" > dist/index.html
+          fi
+          rm -rf dist/android dist/node_modules dist/.git dist/.github dist/dist 2>/dev/null || true
+
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
