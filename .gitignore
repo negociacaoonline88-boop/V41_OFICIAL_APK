@@ -1,0 +1,20 @@
+node_modules/
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# Android / Gradle
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
+android/app/release/
+*.apk
+*.aab
+*.jks
+*.keystore
+
+# Pacotes gerados
+visao-ia-*.zip

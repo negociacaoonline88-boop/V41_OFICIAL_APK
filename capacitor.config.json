@@ -1,0 +1,12 @@
+{
+  "appId": "com.visaov41.oficial",
+  "appName": "Visão V41",
+  "webDir": "dist",
+  "android": {
+    "backgroundColor": "#060a11",
+    "allowMixedContent": false
+  },
+  "server": {
+    "androidScheme": "https"
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "name": "visao-ia-v41",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Visão IA — leitura de prints de gráfico, simulação de velas e indicações estruturadas com regras rígidas.",
+  "type": "module",
+  "scripts": {
+    "start": "python3 -m http.server 4173 --bind 0.0.0.0",
+    "build": "node scripts/build.mjs",
+    "check:engine": "node scripts/engine-check.mjs",
+    "check:vision": "node scripts/vision-check.mjs",
+    "icons": "node scripts/make-icons.mjs",
+    "exa:search": "node scripts/exa-search.mjs",
+    "cap:sync": "npm run build && cap sync android",
+    "android:sync": "npm run cap:sync",
+    "android:open": "cap open android",
+    "android:apk": "npm run cap:sync && cd android && ./gradlew assembleDebug",
+    "android:release": "npm run cap:sync && cd android && ./gradlew assembleRelease"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.6.11",
+    "@capacitor/cli": "^7.6.11",
+    "@capacitor/core": "^7.6.11",
+    "exa-js": "2.29.0"
+  }
+}
