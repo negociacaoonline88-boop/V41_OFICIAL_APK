@@ -27,14 +27,6 @@ jobs:
             npm install
           fi
 
-      - name: Build web assets if script exists
-        run: |
-          if grep -q '"build"' package.json; then
-            npm run build
-          else
-            echo "Sem script build no package.json, seguindo direto."
-          fi
-
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
