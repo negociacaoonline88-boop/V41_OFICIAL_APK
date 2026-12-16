@@ -1,24 +1,17 @@
 {
-  "name": "v41-oficial-apk",
+  "name": "visao-v41-oficial",
   "version": "1.0.0",
-  "private": true,
-  "type": "module",
-  "description": "Motor V41 de leitura estrutural, simulação e confluência visual com build web e Android APK via Capacitor",
+  "description": "Visão V41 (com.visaov41.oficial) — Motor V41 e aplicação Web/APK na branch main.",
+  "main": "src/index.js",
   "scripts": {
-    "build": "node scripts/build.mjs",
-    "icons": "node scripts/make-icons.mjs",
-    "check:engine": "node scripts/engine-check.mjs",
-    "check:vision": "node scripts/vision-check.mjs",
-    "check:smoke": "node scripts/smoke-test.mjs",
-    "check": "npm run check:smoke && npm run check:engine && npm run check:vision",
-    "cap:sync": "npm run build && npx cap sync android",
+    "cap:sync": "npx cap sync android",
     "cap:open": "npx cap open android"
   },
-  "devDependencies": {
-    "@capacitor/cli": "^6.1.2"
-  },
   "dependencies": {
-    "@capacitor/android": "^6.1.2",
-    "@capacitor/core": "^6.1.2"
+    "@capacitor/core": "^6.0.0",
+    "@capacitor/android": "^6.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.0.0"
   }
 }
