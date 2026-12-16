@@ -1,22 +1,294 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="pt-BR">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#060a11" />
-  <title>Visão V41</title>
-  <link rel="manifest" href="manifest.webmanifest" />
-  <link rel="stylesheet" href="styles.css" />
-</head>
-<body>
-  <div id="app"></div>
-  <script type="module" src="src/app.js"></script>
-  <script>
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js').catch(() => {});
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
+    />
+    <meta name="theme-color" content="#0b101b" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <title>Visão V41 — com.visaov41.oficial</title>
+    <style>
+      :root {
+        --bg: #0b101b;
+        --panel: #121a2b;
+        --panel-2: #18233a;
+        --text: #eef3ff;
+        --muted: #93a4c7;
+        --accent: #22c55e;
+        --danger: #ef4444;
+        --warn: #f59e0b;
+        --border: rgba(255, 255, 255, 0.09);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        line-height: 1.45;
+      }
+      header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 14px 16px;
+        background: var(--panel);
+        border-bottom: 1px solid var(--border);
+      }
+      .brand-title {
+        font-size: 1.05rem;
+        font-weight: 700;
+      }
+      .brand-sub {
+        font-size: 0.78rem;
+        color: var(--muted);
+      }
+      .controls {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+      }
+      select,
+      button,
+      input[type="number"] {
+        background: var(--panel-2);
+        color: var(--text);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 8px 10px;
+        font-size: 0.88rem;
+      }
+      button {
+        cursor: pointer;
+        font-weight: 600;
+      }
+      button.primary {
+        background: var(--accent);
+        color: #06130b;
+        border: none;
+      }
+      main {
+        max-width: 980px;
+        margin: 0 auto;
+        padding: 16px;
+        display: grid;
+        gap: 14px;
+      }
+      .card {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 14px 16px;
+      }
+      .verdict-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+      }
+      .badge {
+        display: inline-block;
+        padding: 4px 10px;
+        border-radius: 999px;
+        font-weight: 700;
+        font-size: 0.85rem;
+        background: rgba(245, 158, 11, 0.18);
+        color: var(--warn);
+      }
+      .badge.call {
+        background: rgba(34, 197, 94, 0.18);
+        color: var(--accent);
+      }
+      .badge.put {
+        background: rgba(239, 68, 68, 0.18);
+        color: var(--danger);
+      }
+      .meta {
+        font-size: 0.85rem;
+        color: var(--muted);
+      }
+      ul {
+        margin: 8px 0 0;
+        padding-left: 18px;
+      }
+      li {
+        margin-bottom: 4px;
+        font-size: 0.9rem;
+      }
+      canvas {
+        width: 100%;
+        height: 220px;
+        display: block;
+        border-radius: 8px;
+        background: #0d1422;
+      }
+      .upload-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        align-items: center;
+        margin-top: 8px;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div>
+        <div class="brand-title">Visão V41</div>
+        <div class="brand-sub">com.visaov41.oficial · Motor V41</div>
+      </div>
+      <div class="controls">
+        <select id="pairSelect" aria-label="Ativo ou par"></select>
+        <select id="tfSelect" aria-label="Timeframe"></select>
+        <button id="stepBtn" type="button">+1 Vela</button>
+        <button id="toggleSimBtn" class="primary" type="button">Iniciar Sim</button>
+      </div>
+    </header>
+
+    <main>
+      <section class="card">
+        <div class="verdict-row">
+          <div>
+            <span id="verdictBadge" class="badge">AGUARDANDO</span>
+            <strong id="strategyLabel" style="margin-left: 8px;">—</strong>
+          </div>
+          <div id="metricsText" class="meta">Confiança: — · Regime: —</div>
+        </div>
+        <div id="timingText" class="meta" style="margin-top: 6px;">Janela / Execução: —</div>
+        <ul id="reasonsList"></ul>
+      </section>
+
+      <section class="card">
+        <div class="meta" style="margin-bottom: 8px;">Gráfico de velas (fechadas)</div>
+        <canvas id="chartCanvas" width="900" height="220"></canvas>
+        <div class="upload-row">
+          <label class="meta" for="chartFileInput">Leitura de print (Visão IA):</label>
+          <input id="chartFileInput" type="file" accept="image/*" />
+          <span id="visionStatus" class="meta"></span>
+        </div>
+      </section>
+    </main>
+
+    <script type="module">
+      import { createVisaoV41App } from './src/index.js';
+
+      const pairSelect = document.getElementById('pairSelect');
+      const tfSelect = document.getElementById('tfSelect');
+      const stepBtn = document.getElementById('stepBtn');
+      const toggleSimBtn = document.getElementById('toggleSimBtn');
+      const verdictBadge = document.getElementById('verdictBadge');
+      const strategyLabel = document.getElementById('strategyLabel');
+      const metricsText = document.getElementById('metricsText');
+      const timingText = document.getElementById('timingText');
+      const reasonsList = document.getElementById('reasonsList');
+      const chartFileInput = document.getElementById('chartFileInput');
+      const visionStatus = document.getElementById('visionStatus');
+      const canvas = document.getElementById('chartCanvas');
+      const ctx = canvas.getContext('2d');
+
+      const app = createVisaoV41App({
+        onChange: (snap) => render(snap),
       });
-    }
-  </script>
-</body>
+
+      const catalog = app.getCatalog();
+      pairSelect.innerHTML = catalog.pairs
+        .map((p) => `<option value="${p.id}">${p.label}</option>`)
+        .join('');
+      tfSelect.innerHTML = catalog.timeframes
+        .map((t) => `<option value="${t.id}">${t.label}</option>`)
+        .join('');
+
+      pairSelect.addEventListener('change', () => app.setPair(pairSelect.value));
+      tfSelect.addEventListener('change', () => app.setTimeframe(tfSelect.value));
+      stepBtn.addEventListener('click', () => app.stepCandle());
+      toggleSimBtn.addEventListener('click', () => app.toggleSimulation());
+
+      chartFileInput.addEventListener('change', async (ev) => {
+        const file = ev.target.files?.[0];
+        if (!file) return;
+        visionStatus.textContent = 'A analisar print...';
+        try {
+          await app.analyzeChartFile(file);
+          const meta = app.getSnapshot().visionMeta;
+          visionStatus.textContent = meta
+            ? `Velas lidas: ${meta.count} · Confiança visão: ${meta.confidence}%`
+            : 'Print analisado.';
+        } catch (err) {
+          visionStatus.textContent = err?.message || 'Falha ao ler o print.';
+        }
+      });
+
+      function drawCandles(candles) {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        if (!Array.isArray(candles) || !candles.length) return;
+        const visible = candles.slice(-60);
+        const minL = Math.min(...visible.map((c) => c.l));
+        const maxH = Math.max(...visible.map((c) => c.h));
+        const span = Math.max(maxH - minL, 1e-9);
+        const padY = 16;
+        const usableH = canvas.height - padY * 2;
+        const stepX = canvas.width / visible.length;
+        const bodyW = Math.max(2, stepX * 0.6);
+
+        const toY = (price) => padY + (1 - (price - minL) / span) * usableH;
+
+        visible.forEach((c, idx) => {
+          const xCenter = idx * stepX + stepX / 2;
+          const bull = c.c >= c.o;
+          const color = bull ? '#22c55e' : '#ef4444';
+
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(xCenter, toY(c.h));
+          ctx.lineTo(xCenter, toY(c.l));
+          ctx.stroke();
+
+          const yTop = toY(Math.max(c.o, c.c));
+          const yBot = toY(Math.min(c.o, c.c));
+          const h = Math.max(2, yBot - yTop);
+          ctx.fillStyle = color;
+          ctx.fillRect(xCenter - bodyW / 2, yTop, bodyW, h);
+        });
+      }
+
+      function render(snap) {
+        pairSelect.value = snap.pairId;
+        tfSelect.value = snap.timeframeId;
+        toggleSimBtn.textContent = snap.simRunning ? 'Pausar Sim' : 'Iniciar Sim';
+
+        const dec = snap.lastDecision;
+        const verdict = dec?.verdict || 'BLOQUEADO';
+        verdictBadge.textContent = verdict;
+        verdictBadge.className =
+          'badge' + (verdict === 'CALL' ? ' call' : verdict === 'PUT' ? ' put' : '');
+
+        strategyLabel.textContent = dec?.strategyLabel || 'Sem sinal validado';
+        metricsText.textContent = `Confiança: ${dec?.confidence ?? 0}% · Regime: ${
+          dec?.regime?.label || '—'
+        } · Par: ${snap.pair.label} (${snap.timeframe.label})`;
+
+        const t = dec?.timing;
+        timingText.textContent = t
+          ? `Expiração: ${t.candles} vela(s) (${t.seconds}s) · Janela restante: ${t.remainingSeconds}s`
+          : 'Janela / Execução: —';
+
+        const reasons = Array.isArray(dec?.reasons) ? dec.reasons : [];
+        reasonsList.innerHTML = reasons.map((r) => `<li>${r}</li>`).join('');
+
+        drawCandles(snap.candles);
+      }
+
+      render(app.getSnapshot());
+    </script>
+  </body>
 </html>
