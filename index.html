@@ -39,6 +39,14 @@
 
     <main class="layout">
       <div class="col">
+        <section id="decisionCard" class="panel decision-card">
+          <div id="entryBanner" class="entry-banner" aria-live="assertive" hidden></div>
+          <div id="signalPanel" class="signal-panel"></div>
+          <div id="closestReadBox" class="closest-read-box"></div>
+          <div id="regimeLabel" class="regime-label"></div>
+          <div id="candleSetBox" class="candle-set-box"></div>
+        </section>
+
         <section class="panel controls">
           <div class="controls-row">
             <label class="field pair-field">
@@ -121,9 +129,6 @@
       </div>
 
       <div class="col">
-        <section id="entryBanner" class="entry-banner" aria-live="assertive" hidden></section>
-        <section id="signalPanel" class="panel signal-panel"></section>
-
         <section class="panel">
           <div class="panel-head">
             <h2>Motor de decisão</h2>
@@ -177,7 +182,7 @@
             <summary>Limites de alerta fora do app e no Android</summary>
             <p>
               Notificações e som fora da aba dependem da permissão e das políticas do dispositivo;
-              navegadores podem atrasar timers em segundo plano.               Sobreposição flutuante total no
+              navegadores podem atrasar timers em segundo plano. Sobreposição flutuante total no
               Android (bolha sempre visível) exige empacotamento nativo — a estrutura deste app já é
               PWA instalável e está organizada para receber Capacitor (WebView) e plugins de
               notificação local/overlay sem reescrever o motor. O som é liberado pelo navegador
