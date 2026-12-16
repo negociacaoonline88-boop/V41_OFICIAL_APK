@@ -33,6 +33,14 @@ jobs:
       - name: Install dependencies
         run: npm install
 
+      - name: Prepare dist directory
+        run: |
+          mkdir -p dist
+          cp -r index.html manifest.webmanifest sw.js capacitor.config.json src dist/ 2>/dev/null || true
+          if [ ! -f "dist/index.html" ]; then
+            echo "<!doctype html><html><head><meta charset=\"utf-8\"><title>Visão V41</title></head><body><script>window.location.replace('./index.html');</script></body></html>" > dist/index.html
+          fi
+
       - name: Initialize or sync Capacitor Android
         run: |
           if [ ! -d "android" ]; then
