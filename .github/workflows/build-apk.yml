@@ -17,41 +17,28 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: "20"
 
       - name: Install dependencies
-        run: |
-          if [ -f "package-lock.json" ]; then
-            npm ci
-          else
-            npm install
-          fi
+        run: npm install
 
       - name: Prepare dist directory
         run: |
           mkdir -p dist
-          if [ -f "index.html" ]; then
-            cp -r . dist/ 2>/dev/null || true
-          elif [ -d "src" ]; then
-            cp -r src/* dist/ 2>/dev/null || true
-          else
-            echo "<h1>Visão V41</h1>" > dist/index.html
-          fi
-          rm -rf dist/android dist/node_modules dist/.git dist/.github dist/dist 2>/dev/null || true
+          cp -r index.html manifest.webmanifest sw.js capacitor.config.json src dist/ 2>/dev/null || true
 
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
-          distribution: temurin
-          java-version: 21
+          distribution: "temurin"
+          java-version: "17"
 
       - name: Add or sync Android platform
         run: |
-          if [ -d "android" ]; then
-            npx cap sync android
-          else
-            npx cap add android && npx cap sync android
+          if [ ! -d "android" ]; then
+            npx cap add android
           fi
+          npx cap sync android
 
       - name: Build debug APK
         run: |
@@ -62,5 +49,5 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: visao-ia-apk-debug
+          name: visao-v41-oficial-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
