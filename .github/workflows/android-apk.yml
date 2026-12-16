@@ -35,8 +35,27 @@ jobs:
 
       - name: Prepare dist directory
         run: |
+          if node -e "const p=require('./package.json'); process.exit(p.scripts && p.scripts.build ? 0 : 1)" 2>/dev/null; then
+            npm run build
+          fi
+
           mkdir -p dist
-          cp -r index.html manifest.webmanifest sw.js capacitor.config.json src dist/ 2>/dev/null || true
+
+          for item in * .[!.]*; do
+            case "$item" in
+              .|..|.git|node_modules|android|dist|.github)
+                continue
+                ;;
+            esac
+            if [ -e "$item" ]; then
+              cp -r "$item" dist/ 2>/dev/null || true
+            fi
+          done
+
+          if [ ! -f "dist/index.html" ] && [ -f "index.html" ]; then
+            cp index.html dist/index.html
+          fi
+
           if [ ! -f "dist/index.html" ]; then
             echo "<!doctype html><html><head><meta charset=\"utf-8\"><title>Visão V41</title></head><body><script>window.location.replace('./index.html');</script></body></html>" > dist/index.html
           fi
