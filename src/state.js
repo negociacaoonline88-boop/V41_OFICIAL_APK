@@ -1,63 +1,65 @@
-function createStore(initialState = {}) {
-  let state = {
-    appName: 'Visão V41',
-    appId: 'com.visaov41.oficial',
-    running: false,
-    mode: 'SIMULATION',
-    lastSignal: null,
-    lastReading: null,
-    lastError: null,
-    ...(initialState && typeof initialState === 'object' ? initialState : {})
-  };
+// Gestão de estado persistente e em memória da aplicação Visão V41.
 
-  const subscribers = new Set();
+import { DEFAULT_PAYOUT, DEFAULT_WINDOW } from './core/backtest.js';
+import { getPairById, getTimeframeById } from './pairs.js';
 
-  function getState() {
-    return { ...state };
-  }
+const STORAGE_KEY = 'visao_v41_state_v1';
 
-  function setState(updater) {
-    const prevState = state;
-    const patch = typeof updater === 'function' ? updater(getState()) : updater;
-
-    if (!patch || typeof patch !== 'object') {
-      return getState();
-    }
-
-    state = {
-      ...prevState,
-      ...patch
-    };
-
-    const snapshot = getState();
-    for (const listener of Array.from(subscribers)) {
-      try {
-        listener(snapshot, prevState);
-      } catch (_) {
-        // Isola falhas de assinantes para manter o estado íntegro
-      }
-    }
-
-    return snapshot;
-  }
-
-  function subscribe(listener) {
-    if (typeof listener !== 'function') {
-      return () => {};
-    }
-    subscribers.add(listener);
-    return () => {
-      subscribers.delete(listener);
-    };
-  }
-
+export function createInitialState() {
+  const defaultPair = getPairById('EURUSD');
+  const defaultTf = getTimeframeById('1m');
   return {
-    getState,
-    setState,
-    subscribe
+    appId: 'com.visaov41.oficial',
+    appName: 'Visão V41',
+    pairId: defaultPair.id,
+    timeframeId: defaultTf.id,
+    payout: DEFAULT_PAYOUT,
+    window: DEFAULT_WINDOW,
+    simSpeed: 2,
+    simRunning: false,
+    candles: [],
+    lastDecision: null,
+    visionMeta: null,
+    history: [],
   };
 }
 
-export {
-  createStore
-};
+export function loadState() {
+  const base = createInitialState();
+  try {
+    if (typeof localStorage === 'undefined') return base;
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return base;
+    const parsed = JSON.parse(raw);
+    const pair = getPairById(parsed.pairId || base.pairId);
+    const tf = getTimeframeById(parsed.timeframeId || base.timeframeId);
+    return {
+      ...base,
+      pairId: pair.id,
+      timeframeId: tf.id,
+      payout: Number.isFinite(Number(parsed.payout)) ? Number(parsed.payout) : base.payout,
+      window: Number.isFinite(Number(parsed.window)) ? Number(parsed.window) : base.window,
+      simSpeed: Number.isFinite(Number(parsed.simSpeed)) ? Number(parsed.simSpeed) : base.simSpeed,
+      history: Array.isArray(parsed.history) ? parsed.history.slice(-100) : [],
+    };
+  } catch {
+    return base;
+  }
+}
+
+export function saveState(state) {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    const payload = {
+      pairId: state.pairId,
+      timeframeId: state.timeframeId,
+      payout: state.payout,
+      window: state.window,
+      simSpeed: state.simSpeed,
+      history: Array.isArray(state.history) ? state.history.slice(-100) : [],
+    };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+  } catch {
+    // Ignora falhas de armazenamento local (modo privado/sem quota).
+  }
+}
