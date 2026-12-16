@@ -1,26 +1,24 @@
 {
-  "name": "visao-ia-v41",
-  "private": true,
+  "name": "v41-oficial-apk",
   "version": "1.0.0",
-  "description": "Visão IA — leitura de prints de gráfico, simulação de velas e indicações estruturadas com regras rígidas.",
+  "private": true,
   "type": "module",
+  "description": "Motor V41 de leitura estrutural, simulação e confluência visual com build web e Android APK via Capacitor",
   "scripts": {
-    "start": "python3 -m http.server 4173 --bind 0.0.0.0",
     "build": "node scripts/build.mjs",
+    "icons": "node scripts/make-icons.mjs",
     "check:engine": "node scripts/engine-check.mjs",
     "check:vision": "node scripts/vision-check.mjs",
-    "icons": "node scripts/make-icons.mjs",
-    "exa:search": "node scripts/exa-search.mjs",
-    "cap:sync": "npm run build && cap sync android",
-    "android:sync": "npm run cap:sync",
-    "android:open": "cap open android",
-    "android:apk": "npm run cap:sync && cd android && ./gradlew assembleDebug",
-    "android:release": "npm run cap:sync && cd android && ./gradlew assembleRelease"
+    "check:smoke": "node scripts/smoke-test.mjs",
+    "check": "npm run check:smoke && npm run check:engine && npm run check:vision",
+    "cap:sync": "npm run build && npx cap sync android",
+    "cap:open": "npx cap open android"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.1.2"
   },
   "dependencies": {
-    "@capacitor/android": "^7.6.11",
-    "@capacitor/cli": "^7.6.11",
-    "@capacitor/core": "^7.6.11",
-    "exa-js": "2.29.0"
+    "@capacitor/android": "^6.1.2",
+    "@capacitor/core": "^6.1.2"
   }
 }
