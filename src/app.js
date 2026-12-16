@@ -5,12 +5,12 @@ const MIN_BANK_CANDLES = 40;
 const BANK_WINDOW = 90;
 const MIN_BANK_SAMPLES = 6;
 const PAYOUT = 0.87;
-const MIN_PROBABILITY = 68;
-const MIN_CONFLUENCE_SCORE = 66;
-const VALIDATED_CONFLUENCE_MIN = 60;
-const STRONG_CONFLUENCE_SCORE = 88;
-const MIN_AGREEMENT = 0.62;
-const IDLE_MIN_AGREEMENT = 0.66;
+const MIN_PROBABILITY = 62;
+const MIN_CONFLUENCE_SCORE = 58;
+const VALIDATED_CONFLUENCE_MIN = 54;
+const STRONG_CONFLUENCE_SCORE = 86;
+const MIN_AGREEMENT = 0.58;
+const IDLE_MIN_AGREEMENT = 0.63;
 const IDLE_STRICT_MS = 15 * 60 * 1000;
 const PILLAR_BLOCK_WEIGHT = 0.5;
 const MONTE_CARLO_RUNS = 500;
@@ -23,7 +23,7 @@ const PAIRS = [
   { value: 'AUD/USD', label: 'AUD/USD', base: 0.6548, pip: 0.0001, vol: 0.00048 },
   { value: 'USD/CAD', label: 'USD/CAD', base: 1.3890, pip: 0.0001, vol: 0.00050 },
   { value: 'EUR/JPY', label: 'EUR/JPY', base: 167.25, pip: 0.01, vol: 0.095 },
-  { value: 'OTC EUR/USD', label: 'OTC EUR/USD', base: 1.0850, pip: 0.0001, vol: 0.00060 },
+  { value: 'EUR/USD OTC', label: 'EUR/USD OTC', base: 1.0850, pip: 0.0001, vol: 0.00060 },
   { value: 'OTC GBP/USD', label: 'OTC GBP/USD', base: 1.2690, pip: 0.0001, vol: 0.00070 },
   { value: 'OTC USD/JPY', label: 'OTC USD/JPY', base: 154.45, pip: 0.01, vol: 0.090 },
   { value: 'XAU/USD', label: 'XAU/USD', base: 2650.0, pip: 0.1, vol: 1.45 },
@@ -75,9 +75,9 @@ const STRATEGY_META = {
     minCandles: 12,
   },
   emaPullback: {
-    name: 'Pullback EMA 9/21',
+    name: 'Pullback com EMA Dupla 9/21',
     family: 'pullback',
-    regimes: ['trend'],
+    regimes: ['trend', 'range'],
     expirations: [1, 2, 3],
     behavior: 'continuation',
     thesis: 'pullback',
@@ -97,7 +97,7 @@ const STRATEGY_META = {
     minCandles: 14,
   },
   rsiExtreme: {
-    name: 'RSI(14) Extremo',
+    name: 'RSI(14) Extremo com Contexto',
     family: 'reversal',
     regimes: ['range', 'trend'],
     expirations: [1, 2, 3],
@@ -108,7 +108,7 @@ const STRATEGY_META = {
     minCandles: 30,
   },
   bollinger: {
-    name: 'Bollinger (20, 2.0) + RSI',
+    name: 'Bandas de Bollinger (20, 2.0) + RSI',
     family: 'reversal',
     regimes: ['range', 'trend'],
     expirations: [1, 2],
@@ -141,7 +141,7 @@ const STRATEGY_META = {
     minCandles: 20,
   },
   institutional: {
-    name: 'Zona Institucional',
+    name: 'Zona Institucional e Cerco Curto',
     family: 'institutional',
     regimes: ['trend', 'range', 'expansion'],
     expirations: [1, 2],
@@ -197,20 +197,12 @@ const STRATEGY_META = {
   },
 };
 
-const BASE_STRATEGY_KEYS = new Set(['pullback', 'reversal', 'flow']);
-const DUPLICATE_TAGS = new Set([
-  'pavio de rejeição',
-  'engolfo de confirmação',
-  'rompimento de micro-estrutura',
-  'corpo dominante',
-]);
-
 const $ = (id) => document.getElementById(id);
 
 const state = {
   pair: PAIRS[0],
-  tf: TIMEFRAMES[3], // 15s
-  speed: SPEEDS[1], // 2x
+  tf: TIMEFRAMES[3],
+  speed: SPEEDS[1],
   running: true,
   fromImage: false,
   visionConfidence: 88,
@@ -266,7 +258,6 @@ function requiredSpaceForWindow(candlesCount) {
   return 0.14 + 0.1 * (c - 1);
 }
 
-// 3.1 SIMULADOR DE CENÁRIO (src/core/simulator.js)
 class Simulator {
   static nextPhase(phase, trend) {
     if (phase === 'impulse') {
@@ -300,27 +291,27 @@ class Simulator {
     const open = clamp(prevCandle ? prevCandle.close : pair.base, minP, maxP);
 
     let dir = trend;
-    let bodyMult = 0.55;
+    let bodyMult = 0.58;
     if (phase === 'impulse' || phase === 'resume') {
       dir = Math.random() < 0.78 ? trend : -trend;
       bodyMult = phase === 'impulse' ? 0.95 + Math.random() * 0.5 : 0.75 + Math.random() * 0.35;
     } else if (phase === 'pullback') {
       dir = Math.random() < 0.72 ? -trend : trend;
-      bodyMult = 0.45 + Math.random() * 0.35;
+      bodyMult = 0.48 + Math.random() * 0.35;
     } else if (phase === 'exhaust') {
       dir = Math.random() < 0.65 ? trend : -trend;
-      bodyMult = 0.35 + Math.random() * 0.3;
+      bodyMult = 0.38 + Math.random() * 0.3;
     } else {
       dir = Math.random() < 0.5 ? 1 : -1;
-      bodyMult = 0.35 + Math.random() * 0.35;
+      bodyMult = 0.42 + Math.random() * 0.35;
     }
 
     const noise = (Math.random() * 2 - 1) * 0.07 * rangeRef;
     const bodySize = rangeRef * bodyMult;
     const close = clamp(open + dir * bodySize + noise, minP, maxP);
 
-    const upperWick = rangeRef * (0.15 + Math.random() * 0.45);
-    const lowerWick = rangeRef * (0.15 + Math.random() * 0.45);
+    const upperWick = rangeRef * (0.14 + Math.random() * 0.42);
+    const lowerWick = rangeRef * (0.14 + Math.random() * 0.42);
     const high = clamp(Math.max(open, close) + upperWick, minP, maxP);
     const low = clamp(Math.min(open, close) - lowerWick, minP, maxP);
 
@@ -438,24 +429,13 @@ function extractCandlesFromImage(imgElement, pair, filename = '') {
       ? clamp(Math.round(58 + (detectedCount / cols) * 38), 20, 98)
       : clamp(Math.round(20 + detectedCount * 2.5), 20, 50);
 
-  let pairMatch = null;
-  const upperName = (filename || '').toUpperCase();
-  for (const p of PAIRS) {
-    if (upperName.includes(p.value.replace('/', '').replace(' ', ''))) {
-      pairMatch = p;
-      break;
-    }
-  }
-
   return {
     candles,
     confidence,
     ok: detectedCount >= MIN_CANDLES && confidence >= 55,
-    pairMatch,
   };
 }
 
-// 1.3a CONTEXTO E INDICADORES
 function emaSeries(values, period) {
   if (!values.length) return [];
   const k = 2 / (period + 1);
@@ -518,7 +498,11 @@ function analyzeContext(candles) {
 
   const closes = candles.map((c) => c.close);
   const ema9Arr = emaSeries(closes.slice(-26), 9);
+  const ema21Arr = emaSeries(closes.slice(-36), 21);
+  const ema50Arr = emaSeries(closes.slice(-56), 50);
   const ema9 = ema9Arr[ema9Arr.length - 1];
+  const ema21 = ema21Arr[ema21Arr.length - 1];
+  const ema50 = ema50Arr[ema50Arr.length - 1];
   const prevEma9 = ema9Arr.length >= 2 ? ema9Arr[ema9Arr.length - 2] : ema9;
   const emaSlope = (ema9 - prevEma9) / avgRange;
 
@@ -539,10 +523,10 @@ function analyzeContext(candles) {
   const slopeNorm = (regSlope * (m - 1)) / avgRange;
 
   let trendDir = 0;
-  if (slopeNorm >= 0.16 && emaSlope > 0.02) trendDir = 1;
-  else if (slopeNorm <= -0.16 && emaSlope < -0.02) trendDir = -1;
+  if (slopeNorm >= 0.14 && emaSlope > 0.015) trendDir = 1;
+  else if (slopeNorm <= -0.14 && emaSlope < -0.015) trendDir = -1;
 
-  const trendStrength = clamp(Math.abs(slopeNorm) / 0.9, 0, 1);
+  const trendStrength = clamp(Math.abs(slopeNorm) / 0.85, 0, 1);
 
   const srSlice = candles.slice(Math.max(0, n - 24), Math.max(1, n - 2));
   const resistance = srSlice.length
@@ -573,6 +557,8 @@ function analyzeContext(candles) {
   return {
     avgRange,
     ema9,
+    ema21,
+    ema50,
     emaSlope,
     slopeNorm,
     trendDir,
@@ -586,7 +572,6 @@ function analyzeContext(candles) {
   };
 }
 
-// 4.1 DETECÇÃO DE REGIME (src/core/regime.js)
 function detectRegime(candles, ctx) {
   if (candles.length < MIN_REGIME_CANDLES) {
     return {
@@ -615,7 +600,7 @@ function detectRegime(candles, ctx) {
     if (d !== 0) prevDir = d;
   }
 
-  if (widthAtr <= 1.9 && recentRangeAtr <= 0.95) {
+  if (widthAtr <= 1.75 && recentRangeAtr <= 0.85) {
     return {
       key: 'compressed',
       label: 'Faixa comprimida',
@@ -623,7 +608,7 @@ function detectRegime(candles, ctx) {
       reason: 'Faixa comprimida e volatilidade recente baixa.',
     };
   }
-  if (recentRangeAtr <= 0.6 && avgBodyAtr <= 0.4) {
+  if (recentRangeAtr <= 0.55 && avgBodyAtr <= 0.35) {
     return {
       key: 'dead',
       label: 'Velas mortas',
@@ -631,7 +616,7 @@ function detectRegime(candles, ctx) {
       reason: 'Mercado parado com velas pequenas e sem deslocamento.',
     };
   }
-  if (flips >= 7 && Math.abs(ctx.slopeNorm) <= 0.14 && widthAtr <= 2.6) {
+  if (flips >= 8 && Math.abs(ctx.slopeNorm) <= 0.12 && widthAtr <= 2.3) {
     return {
       key: 'choppy',
       label: 'Ruído lateral',
@@ -640,7 +625,7 @@ function detectRegime(candles, ctx) {
     };
   }
 
-  if (recentRangeAtr >= 1.7 || widthAtr >= 5.0) {
+  if (recentRangeAtr >= 1.65 || widthAtr >= 4.8) {
     return {
       key: 'expansion',
       label: 'Expansão',
@@ -649,10 +634,10 @@ function detectRegime(candles, ctx) {
     };
   }
 
-  if (ctx.trendDir !== 0 && ctx.trendStrength >= 0.25 && widthAtr >= 2.1) {
+  if (ctx.trendDir !== 0 && ctx.trendStrength >= 0.22 && widthAtr >= 1.9) {
     return {
       key: 'trend',
-      label: 'Tendência',
+      label: ctx.trendDir > 0 ? 'Tendência de Alta' : 'Tendência de Baixa',
       tradeable: true,
       reason: ctx.trendDir > 0 ? 'Tendência de alta estruturada.' : 'Tendência de baixa estruturada.',
     };
@@ -660,9 +645,9 @@ function detectRegime(candles, ctx) {
 
   return {
     key: 'range',
-    label: 'Lateralização',
+    label: ctx.trendStrength < 0.15 ? 'Lateralidade fraca' : 'Lateralização',
     tradeable: true,
-    reason: 'Lateralização operável para reversão/zonas.',
+    reason: 'Lateralização operável com flexibilidade para zonas e reação.',
   };
 }
 
@@ -678,20 +663,19 @@ function candleParts(c) {
 function checkBarrierSpace(dir, ctx, minWindowCandles = 1) {
   const req = requiredSpaceForWindow(minWindowCandles);
   const dist = dir === 1 ? ctx.distToResistanceAtr : ctx.distToSupportAtr;
-  if (dist <= 0 && Math.abs(dist) <= 0.2) {
+  if (dist <= 0 && Math.abs(dist) <= 0.18) {
     return { ok: false, hardFail: true, reason: 'Barreira colada no preço atual.' };
   }
-  if (dist < req) {
+  if (dist < req * 0.85) {
     return {
       ok: false,
       hardFail: true,
-      reason: `Espaço até a barreira (${dist.toFixed(2)} ATR) menor que o exigido (${req.toFixed(2)} ATR).`,
+      reason: `Espaço até a barreira (${dist.toFixed(2)} ATR) menor que o exigido.`,
     };
   }
   return { ok: true, hardFail: false, reason: 'Espaço livre suficiente.' };
 }
 
-// 2. AS 12 ESTRATÉGIAS
 function evaluateSingleStrategy(key, candles, ctx, regime) {
   const meta = STRATEGY_META[key];
   const n = candles.length;
@@ -704,7 +688,7 @@ function evaluateSingleStrategy(key, candles, ctx, regime) {
   const tags = [];
   const checks = [];
   let hardBlocked = false;
-  let score = 45;
+  let score = 48;
   let dir = 0;
 
   if (n < meta.minCandles) {
@@ -714,7 +698,7 @@ function evaluateSingleStrategy(key, candles, ctx, regime) {
       family: meta.family,
       direction: 0,
       status: 'near',
-      score: 25,
+      score: 30,
       qualityOk: false,
       regimeFit: meta.regimes.includes(regime.key),
       tags: ['aguardando histórico'],
@@ -734,17 +718,17 @@ function evaluateSingleStrategy(key, candles, ctx, regime) {
 
   if (key === 'pullback') {
     dir = ctx.trendDir || (p0.dir !== 0 ? p0.dir : 1);
-    const hasTrend = ctx.trendDir === dir && ctx.trendStrength >= 0.25;
+    const hasTrend = ctx.trendDir === dir || ctx.trendStrength >= 0.2;
     const recuo = dir === 1 ? p1.dir === -1 : p1.dir === 1;
-    const impBody = Math.max(p2.body, atr * 0.5);
+    const impBody = Math.max(p2.body, atr * 0.45);
     const corrRatio = p1.body / impBody;
     const rej = dir === 1 ? p1.lowerWick / p1.range : p1.upperWick / p1.range;
-    const resumed = dir === 1 ? p0.dir === 1 && c0.close > c1.high : p0.dir === -1 && c0.close < c1.low;
+    const resumed = dir === 1 ? p0.dir === 1 && c0.close >= c1.close : p0.dir === -1 && c0.close <= c1.close;
 
-    score = 40 + ctx.trendStrength * 12;
-    if (corrRatio <= 0.8) score += 8;
-    if (corrRatio <= 0.95) score += 4;
-    if (rej >= 0.26) {
+    score = 46 + ctx.trendStrength * 14;
+    if (corrRatio <= 0.85) score += 8;
+    if (corrRatio <= 0.98) score += 5;
+    if (rej >= 0.22) {
       score += 8;
       tags.push('pavio de rejeição');
     }
@@ -753,18 +737,17 @@ function evaluateSingleStrategy(key, candles, ctx, regime) {
       tags.push('confirmação de retomada');
     }
     if (corrRatio < 0.8) tags.push('corpo de correção curto');
-    if (corrRatio <= 0.95) tags.push('correção bem contida');
 
     const barrier = checkBarrierSpace(dir, ctx, 1);
     checks.push(
       { label: 'tendênciaClara', ok: hasTrend, hard: false },
-      { label: 'recuoContido', ok: recuo && corrRatio <= 0.95, hard: false },
+      { label: 'recuoContido', ok: recuo && corrRatio <= 0.98, hard: false },
       { label: 'retomadaLimpa', ok: resumed, hard: false },
       { label: 'barrierSpace', ok: barrier.ok, hard: true }
     );
     if (!barrier.ok) hardBlocked = true;
   } else if (key === 'emaPullback') {
-    dir = ctx.trendDir || 1;
+    dir = ctx.trendDir || (c0.close >= ctx.ema9 ? 1 : -1);
     const ema9Arr = emaSeries(closes.slice(-36), 9);
     const ema9 = ema9Arr[ema9Arr.length - 1];
     const prevEma9 = ema9Arr.length >= 2 ? ema9Arr[ema9Arr.length - 2] : ema9;
@@ -773,82 +756,81 @@ function evaluateSingleStrategy(key, candles, ctx, regime) {
 
     const aligned =
       dir === 1
-        ? ema9 > ema21 && fastSlope > 0.02 && slowSlope > 0.01
-        : ema9 < ema21 && fastSlope < -0.02 && slowSlope < -0.01;
+        ? ema9 >= ema21 * 0.999 && (fastSlope > 0.01 || ctx.trendDir === 1)
+        : ema9 <= ema21 * 1.001 && (fastSlope < -0.01 || ctx.trendDir === -1);
     const touchEma9 =
       dir === 1
-        ? c0.low <= ema9 + 0.2 * atr && c0.high >= ema21 - 0.35 * atr
-        : c0.high >= ema9 - 0.2 * atr && c0.low <= ema21 + 0.35 * atr;
+        ? c0.low <= ema9 + 0.28 * atr && c0.high >= ema21 - 0.45 * atr
+        : c0.high >= ema9 - 0.28 * atr && c0.low <= ema21 + 0.45 * atr;
     const rej = dir === 1 ? p0.lowerWick / p0.range : p0.upperWick / p0.range;
     const stretchEma21 = Math.abs(c0.close - ema21) / atr;
+    const coherent = p0.dir === dir || rej >= 0.26;
 
-    score = 54 + clamp(Math.abs(fastSlope) * 22, 0, 13.2) + ctx.trendStrength * 8;
+    score = 56 + clamp(Math.abs(fastSlope) * 20, 0, 12) + ctx.trendStrength * 8;
     if (touchEma9) {
       score += 10;
       tags.push('toque na EMA 9');
     }
-    if (rej >= 0.3) {
-      score += 9;
-      tags.push('pavio de rejeição');
+    if (rej >= 0.26) {
+      score += 8;
+      tags.push('pavio de rejeição na média');
     }
     if (p0.dir === dir) {
-      score += 7;
+      score += 8;
       tags.push('vela coerente com a tendência');
     }
-    if (stretchEma21 > 2.2) score -= 10;
+    if (stretchEma21 > 2.3) score -= 8;
     if (aligned) tags.push('EMAs 9/21 alinhadas');
 
     const barrier = checkBarrierSpace(dir, ctx, 1);
     checks.push(
       { label: 'emasAlinhadas', ok: aligned, hard: false },
       { label: 'respiroMedia', ok: touchEma9, hard: false },
-      { label: 'esticamentoEma21', ok: stretchEma21 <= 2.4, hard: false },
-      { label: 'coerenciaVela', ok: p0.dir === dir || rej >= 0.3, hard: false },
+      { label: 'esticamentoEma21', ok: stretchEma21 <= 2.5, hard: false },
+      { label: 'coerenciaVela', ok: coherent, hard: false },
       { label: 'barrierSpace', ok: barrier.ok, hard: true }
     );
     if (!barrier.ok) hardBlocked = true;
   } else if (key === 'reversal') {
-    const nearHigh = ctx.distToResistanceAtr <= 0.85;
-    const nearLow = ctx.distToSupportAtr <= 0.85;
+    const nearHigh = ctx.distToResistanceAtr <= 1.05;
+    const nearLow = ctx.distToSupportAtr <= 1.05;
     dir = nearLow && (!nearHigh || ctx.distToSupportAtr <= ctx.distToResistanceAtr) ? 1 : -1;
     const distZone = dir === 1 ? ctx.distToSupportAtr : ctx.distToResistanceAtr;
     const rej = dir === 1 ? p0.lowerWick / p0.range : p0.upperWick / p0.range;
-    const engulfLoss = p0.dir === dir && p0.body > p1.body * 0.9;
-    const steepSlope = Math.abs(ctx.slopeNorm) >= 0.55;
+    const engulfLoss = p0.dir === dir && p0.body > p1.body * 0.85;
+    const steepSlope = Math.abs(ctx.slopeNorm) >= 0.65;
 
-    if (steepSlope && rej < 0.24 && !engulfLoss) {
+    if (steepSlope && rej < 0.2 && !engulfLoss) {
       hardBlocked = true;
-      score = 22;
+      score = 26;
       tags.push('armadilha anti-virada');
     } else {
-      score = 45 + (distZone <= 0.35 ? 10 : 4) + rej * 30;
+      score = 48 + (distZone <= 0.45 ? 10 : 5) + rej * 28;
       if (engulfLoss) {
         score += 8;
         tags.push('engolfo de perda de força');
       }
-      if (rej >= 0.35) tags.push('pavio de rejeição');
-      if (distZone <= 0.85) tags.push('toque na zona extrema');
+      if (rej >= 0.3) tags.push('pavio de rejeição');
+      if (distZone <= 1.05) tags.push('toque na zona extrema');
     }
 
     const barrier = checkBarrierSpace(dir, ctx, 1);
     checks.push(
-      { label: 'zonaRelevante', ok: distZone <= 0.85, hard: false },
-      { label: 'perdaDeForca', ok: rej >= 0.35 || engulfLoss, hard: false },
+      { label: 'zonaRelevante', ok: distZone <= 1.05, hard: false },
+      { label: 'perdaDeForca', ok: rej >= 0.3 || engulfLoss, hard: false },
       { label: 'semViradaForcada', ok: !hardBlocked, hard: true },
       { label: 'barrierSpace', ok: barrier.ok, hard: true }
     );
     if (!barrier.ok) hardBlocked = true;
   } else if (key === 'rsiExtreme') {
-    dir = rsi <= 32 ? 1 : rsi >= 68 ? -1 : ctx.trendDir === 1 ? -1 : 1;
-    const isExtreme = (dir === 1 && rsi <= 30) || (dir === -1 && rsi >= 70);
-    const againstStrongTrend = ctx.trendStrength >= 0.4 && ctx.trendDir === -dir;
+    dir = rsi <= 36 ? 1 : rsi >= 64 ? -1 : ctx.trendDir === 1 ? -1 : 1;
+    const isExtreme = (dir === 1 && rsi <= 34) || (dir === -1 && rsi >= 66);
+    const againstStrongTrend = ctx.trendStrength >= 0.55 && ctx.trendDir === -dir;
     const rej = dir === 1 ? p0.lowerWick / p0.range : p0.upperWick / p0.range;
-    const rec = p0.dir === dir || rej >= 0.3;
+    const rec = p0.dir === dir || rej >= 0.25;
 
-    if (againstStrongTrend) {
-      hardBlocked = true;
-    }
-    score = 50 + Math.min(24, Math.abs(rsi - 50) * 0.9) + (rec ? 8 : 0);
+    if (againstStrongTrend) hardBlocked = true;
+    score = 52 + Math.min(22, Math.abs(rsi - 50) * 0.85) + (rec ? 8 : 0);
     if (isExtreme) tags.push(`RSI ${rsi.toFixed(1)} em extremo`);
     if (rec) tags.push('vela de recuperação');
 
@@ -861,19 +843,19 @@ function evaluateSingleStrategy(key, candles, ctx, regime) {
     );
     if (!barrier.ok) hardBlocked = true;
   } else if (key === 'bollinger') {
-    const touchLow = c0.close <= bb.lower;
-    const touchHigh = c0.close >= bb.upper;
+    const touchLow = c0.low <= bb.lower * 1.0005 || c0.close <= bb.lower;
+    const touchHigh = c0.high >= bb.upper * 0.9995 || c0.close >= bb.upper;
     dir = touchLow ? 1 : touchHigh ? -1 : c0.close < bb.mid ? 1 : -1;
     const rej = dir === 1 ? p0.lowerWick / p0.range : p0.upperWick / p0.range;
     const rec =
-      (dir === 1 && (c0.close > bb.lower || rej >= 0.35)) ||
-      (dir === -1 && (c0.close < bb.upper || rej >= 0.35));
-    const oscOk = dir === 1 ? rsi <= 42 : rsi >= 58;
-    const expandingBreak = bb.width > prevBb.width && p0.body / p0.range >= 0.6 && p0.dir === dir;
+      (dir === 1 && (c0.close > bb.lower || rej >= 0.3)) ||
+      (dir === -1 && (c0.close < bb.upper || rej >= 0.3));
+    const oscOk = dir === 1 ? rsi <= 46 : rsi >= 54;
+    const expandingBreak = bb.width > prevBb.width && p0.body / p0.range >= 0.68 && p0.dir === dir;
 
     if (expandingBreak) hardBlocked = true;
-    score = 50 + Math.min(20, Math.abs(rsi - 50) * 0.8) + (rec ? 10 : 0) + (oscOk ? 8 : 0);
-    if (touchLow || touchHigh) tags.push('fechamento na banda');
+    score = 52 + Math.min(20, Math.abs(rsi - 50) * 0.8) + (rec ? 10 : 0) + (oscOk ? 8 : 0);
+    if (touchLow || touchHigh) tags.push('toque na banda');
     if (rec) tags.push('recuperação na vela');
 
     const barrier = checkBarrierSpace(dir, ctx, 1);
@@ -905,18 +887,18 @@ function evaluateSingleStrategy(key, candles, ctx, regime) {
     const hi9 = Math.max(...prev9.map((x) => x.high));
     const lo9 = Math.min(...prev9.map((x) => x.low));
     const broke = (dir === 1 && c0.close > hi9) || (dir === -1 && c0.close < lo9);
-    const slopeAligned = dir === 1 ? ctx.slopeNorm >= 0.16 : ctx.slopeNorm <= -0.16;
+    const slopeAligned = dir === 1 ? ctx.slopeNorm >= 0.12 : ctx.slopeNorm <= -0.12;
 
-    score = 52 + avgBody * 20 + Math.abs(ctx.slopeNorm) * 14 + (broke ? 8 : 0) + (oppWickAvg <= 0.3 ? 4 : 0);
+    score = 54 + avgBody * 20 + Math.abs(ctx.slopeNorm) * 14 + (broke ? 8 : 0) + (oppWickAvg <= 0.32 ? 4 : 0);
     if (sameCount >= 3) tags.push(`${sameCount} velas de fluxo`);
-    if (avgBody >= 0.62) tags.push('corpo dominante');
+    if (avgBody >= 0.58) tags.push('corpo dominante');
     if (broke) tags.push('rompimento de consolidação');
 
     const barrier = checkBarrierSpace(dir, ctx, 1);
     checks.push(
       { label: 'fluxo', ok: sameCount >= 3, hard: false },
-      { label: 'corpoDominante', ok: avgBody >= 0.6, hard: false },
-      { label: 'pavioContrario', ok: oppWickAvg <= 0.3, hard: false },
+      { label: 'corpoDominante', ok: avgBody >= 0.56, hard: false },
+      { label: 'pavioContrario', ok: oppWickAvg <= 0.34, hard: false },
       { label: 'inclinacao', ok: slopeAligned, hard: false },
       { label: 'barrierSpace', ok: barrier.ok, hard: true }
     );
@@ -935,12 +917,12 @@ function evaluateSingleStrategy(key, candles, ctx, regime) {
     const oppWickRatio = (dir === 1 ? p0.upperWick : p0.lowerWick) / p0.range;
     const rangeAtr = p0.range / atr;
 
-    const bufOk = bufferAtr >= 0.08 && bufferAtr <= 2.5;
-    const bodyOk = bodyRatio >= 0.55 && p0.body >= 0.5 * atr;
-    const wickOk = oppWickRatio <= 0.35;
-    const liqOk = rangeAtr >= 0.7 && widthAtr >= 1.2;
+    const bufOk = bufferAtr >= 0.05 && bufferAtr <= 2.7;
+    const bodyOk = bodyRatio >= 0.5 && p0.body >= 0.42 * atr;
+    const wickOk = oppWickRatio <= 0.38;
+    const liqOk = rangeAtr >= 0.6 && widthAtr >= 1.05;
 
-    score = 50 + clamp(bufferAtr, 0, 1) * 22 + bodyRatio * 14 + (wickOk ? 6 : 0);
+    score = 52 + clamp(bufferAtr, 0, 1) * 20 + bodyRatio * 14 + (wickOk ? 6 : 0);
     if ((upBreak || downBreak) && bufOk) tags.push('rompimento de micro-estrutura');
     if (wickOk) tags.push('sem pavio bloqueando');
 
@@ -960,49 +942,49 @@ function evaluateSingleStrategy(key, candles, ctx, regime) {
     const supZone = Math.min(lo10, ctx.support);
     const resZone = Math.max(hi10, ctx.resistance);
 
-    const touchedSup = c0.low <= supZone + 0.05 * atr && c0.close >= supZone - 0.1 * atr;
-    const touchedRes = c0.high >= resZone - 0.05 * atr && c0.close <= resZone + 0.1 * atr;
+    const touchedSup = c0.low <= supZone + 0.1 * atr && c0.close >= supZone - 0.12 * atr;
+    const touchedRes = c0.high >= resZone - 0.1 * atr && c0.close <= resZone + 0.12 * atr;
     dir = touchedSup ? 1 : touchedRes ? -1 : ctx.distToSupportAtr <= ctx.distToResistanceAtr ? 1 : -1;
 
     const rej = dir === 1 ? p0.lowerWick / p0.range : p0.upperWick / p0.range;
     const returnedInside =
-      dir === 1 ? c0.close >= supZone + 0.05 * atr : c0.close <= resZone - 0.05 * atr;
+      dir === 1 ? c0.close >= supZone + 0.04 * atr : c0.close <= resZone - 0.04 * atr;
     const strongBreak =
-      p0.body / p0.range >= 0.6 &&
-      ((dir === 1 && c0.close < supZone - 0.1 * atr) ||
-        (dir === -1 && c0.close > resZone + 0.1 * atr));
+      p0.body / p0.range >= 0.65 &&
+      ((dir === 1 && c0.close < supZone - 0.12 * atr) ||
+        (dir === -1 && c0.close > resZone + 0.12 * atr));
 
     if (strongBreak) hardBlocked = true;
-    score = 52 + (rej >= 0.35 ? 18 : 4) + (returnedInside ? 8 : 0);
+    score = 54 + (rej >= 0.3 ? 18 : 5) + (returnedInside ? 8 : 0);
     if (touchedSup || touchedRes) tags.push('toque na zona institucional');
-    if (rej >= 0.35) tags.push('pavio de rejeição');
+    if (rej >= 0.3) tags.push('pavio de rejeição');
 
     const barrier = checkBarrierSpace(dir, ctx, 1);
     checks.push(
       { label: 'zonaMapeada', ok: touchedSup || touchedRes, hard: false },
-      { label: 'defesaNaZona', ok: (touchedSup || touchedRes) && (rej >= 0.35 || returnedInside), hard: false },
+      { label: 'defesaNaZona', ok: (touchedSup || touchedRes) && (rej >= 0.3 || returnedInside), hard: false },
       { label: 'semRompimentoFranco', ok: !strongBreak, hard: true },
       { label: 'barrierSpace', ok: barrier.ok, hard: true }
     );
     if (!barrier.ok) hardBlocked = true;
   } else if (key === 'structural') {
-    const stretchedUp = ctx.runUp >= 3 || (c0.close - ctx.ema9) / atr >= 1.4;
-    const stretchedDown = ctx.runDown >= 3 || (ctx.ema9 - c0.close) / atr >= 1.4;
+    const stretchedUp = ctx.runUp >= 3 || (c0.close - ctx.ema9) / atr >= 1.25;
+    const stretchedDown = ctx.runDown >= 3 || (ctx.ema9 - c0.close) / atr >= 1.25;
     dir = stretchedUp ? -1 : stretchedDown ? 1 : ctx.runUp >= ctx.runDown ? -1 : 1;
 
     const oppWick = dir === 1 ? p0.lowerWick : p0.upperWick;
     const wickRatio = oppWick / Math.max(p0.body, 1e-9);
     const againstMove = p0.dir === dir;
-    const wideCandle = p0.range > atr;
+    const wideCandle = p0.range >= atr * 0.9;
 
-    score = 48 + Math.min(Math.max(ctx.runUp, ctx.runDown), 6) * 3 + Math.min(wickRatio, 2) * 10 + (againstMove ? 10 : 0);
-    if (wickRatio >= 1.3) tags.push('pavio contrário dominante');
+    score = 50 + Math.min(Math.max(ctx.runUp, ctx.runDown), 6) * 3 + Math.min(wickRatio, 2) * 10 + (againstMove ? 10 : 0);
+    if (wickRatio >= 1.2) tags.push('pavio contrário dominante');
     if (againstMove) tags.push('fechamento contra o esticamento');
 
     const barrier = checkBarrierSpace(dir, ctx, 1);
     checks.push(
       { label: 'esticamentoReal', ok: stretchedUp || stretchedDown, hard: false },
-      { label: 'pavioContrario', ok: wickRatio >= 1.25, hard: false },
+      { label: 'pavioContrario', ok: wickRatio >= 1.15, hard: false },
       { label: 'fechamentoContra', ok: againstMove, hard: false },
       { label: 'amplitudeConsistente', ok: wideCandle, hard: false },
       { label: 'barrierSpace', ok: barrier.ok, hard: true }
@@ -1012,20 +994,20 @@ function evaluateSingleStrategy(key, candles, ctx, regime) {
     const prev10 = candles.slice(-11, -1);
     const lo10 = Math.min(...prev10.map((x) => x.low));
     const hi10 = Math.max(...prev10.map((x) => x.high));
-    const isBullPin = p0.lowerWick / p0.range >= 0.55 && p0.body / p0.range <= 0.35;
-    const isBearPin = p0.upperWick / p0.range >= 0.55 && p0.body / p0.range <= 0.35;
+    const isBullPin = p0.lowerWick / p0.range >= 0.5 && p0.body / p0.range <= 0.38;
+    const isBearPin = p0.upperWick / p0.range >= 0.5 && p0.body / p0.range <= 0.38;
     dir = isBullPin ? 1 : isBearPin ? -1 : ctx.distToSupportAtr <= ctx.distToResistanceAtr ? 1 : -1;
 
     const wickOk = dir === 1 ? isBullPin : isBearPin;
-    const bodyOk = p0.body / p0.range <= 0.35;
+    const bodyOk = p0.body / p0.range <= 0.38;
     const closePos = (c0.close - c0.low) / p0.range;
-    const halfOk = dir === 1 ? closePos >= 0.5 : closePos <= 0.5;
+    const halfOk = dir === 1 ? closePos >= 0.48 : closePos <= 0.52;
     const ctxOk =
       dir === 1
-        ? c0.low <= lo10 + 0.35 * atr || ctx.distToSupportAtr <= 1.0
-        : c0.high >= hi10 - 0.35 * atr || ctx.distToResistanceAtr <= 1.0;
+        ? c0.low <= lo10 + 0.45 * atr || ctx.distToSupportAtr <= 1.2
+        : c0.high >= hi10 - 0.45 * atr || ctx.distToResistanceAtr <= 1.2;
 
-    score = 48 + (dir === 1 ? p0.lowerWick / p0.range : p0.upperWick / p0.range) * 34 + (ctxOk ? 8 : 0);
+    score = 50 + (dir === 1 ? p0.lowerWick / p0.range : p0.upperWick / p0.range) * 32 + (ctxOk ? 8 : 0);
     if (wickOk) tags.push('pavio de exaustão');
     if (ctxOk) tags.push('topo/fundo local');
 
@@ -1045,19 +1027,21 @@ function evaluateSingleStrategy(key, candles, ctx, regime) {
     const curBodyTop = Math.max(c0.open, c0.close);
     const curBodyBot = Math.min(c0.open, c0.close);
 
-    const bullEngulf = p1.dir === -1 && p0.dir === 1 && curBodyBot <= prevBodyBot && curBodyTop >= prevBodyTop;
-    const bearEngulf = p1.dir === 1 && p0.dir === -1 && curBodyTop >= prevBodyTop && curBodyBot <= prevBodyBot;
+    const bullEngulf =
+      p1.dir === -1 && p0.dir === 1 && curBodyBot <= prevBodyBot * 1.0002 && curBodyTop >= prevBodyTop * 0.9998;
+    const bearEngulf =
+      p1.dir === 1 && p0.dir === -1 && curBodyTop >= prevBodyTop * 0.9998 && curBodyBot <= prevBodyBot * 1.0002;
     dir = bullEngulf ? 1 : bearEngulf ? -1 : p0.dir || 1;
 
     const engOk = dir === 1 ? bullEngulf : bearEngulf;
-    const multNeeded = isImpulse ? 1.1 : 1.0;
+    const multNeeded = isImpulse ? 1.05 : 0.95;
     const bodyRatio = p0.body / p0.range;
-    const sizeOk = p0.body > p1.body * multNeeded && (!isImpulse || bodyRatio >= 0.55);
-    const rangeOk = isImpulse ? p0.range >= 0.7 * atr : p0.range >= 0.8 * atr && bodyRatio >= 0.5;
+    const sizeOk = p0.body >= p1.body * multNeeded && (!isImpulse || bodyRatio >= 0.5);
+    const rangeOk = isImpulse ? p0.range >= 0.6 * atr : p0.range >= 0.65 * atr && bodyRatio >= 0.45;
     const zoneDist = dir === 1 ? ctx.distToSupportAtr : ctx.distToResistanceAtr;
-    const ctxOk = ctx.trendDir === dir || zoneDist <= (isImpulse ? 1.0 : 0.9);
+    const ctxOk = ctx.trendDir === dir || zoneDist <= (isImpulse ? 1.2 : 1.1) || regime.key === 'range';
 
-    score = (isImpulse ? 52 : 50) + bodyRatio * (isImpulse ? 22 : 18) + (ctxOk ? 7 : 0);
+    score = (isImpulse ? 54 : 52) + bodyRatio * (isImpulse ? 22 : 18) + (ctxOk ? 7 : 0);
     if (engOk) tags.push(isImpulse ? 'engolfo de impulso' : 'engolfo de confirmação');
     if (ctxOk) tags.push('contexto alinhado');
 
@@ -1073,7 +1057,7 @@ function evaluateSingleStrategy(key, candles, ctx, regime) {
 
   const regimeFit = meta.regimes.includes(regime.key);
   const failedChecks = checks.filter((c) => !c.ok);
-  const finalScore = clamp(Math.round(score), 10, 96);
+  const finalScore = clamp(Math.round(score), 15, 96);
 
   if (!regime.tradeable) {
     return {
@@ -1098,7 +1082,7 @@ function evaluateSingleStrategy(key, candles, ctx, regime) {
       family: meta.family,
       direction: dir,
       status: 'blocked',
-      score: Math.min(finalScore, 40),
+      score: Math.min(finalScore, 42),
       qualityOk: false,
       regimeFit,
       tags,
@@ -1107,9 +1091,10 @@ function evaluateSingleStrategy(key, candles, ctx, regime) {
     };
   }
 
-  const qualityOk = failedChecks.length === 0 && finalScore >= 65;
+  const nonHardFailed = failedChecks.filter((c) => !c.hard);
+  const qualityOk = nonHardFailed.length === 0 && finalScore >= 60;
   const status = qualityOk ? 'valid' : 'near';
-  const adjustedScore = qualityOk ? finalScore : Math.min(finalScore, 62);
+  const adjustedScore = qualityOk ? finalScore : Math.min(finalScore, 64);
 
   return {
     key,
@@ -1124,7 +1109,7 @@ function evaluateSingleStrategy(key, candles, ctx, regime) {
     checks,
     reason: qualityOk
       ? 'Critérios próprios validados.'
-      : `Ajuste pendente: ${failedChecks.map((x) => x.label).join(', ')}.`,
+      : `Critérios próprios pendentes: ${nonHardFailed.map((x) => x.label).join(', ')}.`,
   };
 }
 
@@ -1132,7 +1117,6 @@ function runStrategies(candles, ctx, regime) {
   return STRATEGY_ORDER.map((key) => evaluateSingleStrategy(key, candles, ctx, regime));
 }
 
-// 3.2 BANCO COMPARATIVO (src/core/backtest.js)
 function backtestStrategies(candles, windowSize = BANK_WINDOW) {
   const n = candles.length;
   const effectiveWindow = clamp(windowSize, MIN_BANK_CANDLES, MAX_SERIES);
@@ -1155,7 +1139,6 @@ function backtestStrategies(candles, windowSize = BANK_WINDOW) {
       let mfeSum = 0;
       let maeSum = 0;
       let sustainedWins = 0;
-
       const entryRecords = [];
 
       for (let t = startIdx; t <= endIdx; t++) {
@@ -1220,8 +1203,7 @@ function backtestStrategies(candles, windowSize = BANK_WINDOW) {
       if (samples > 0) {
         const rate = wins / samples;
         const recentSlice = entryRecords.slice(-Math.max(1, Math.ceil(entryRecords.length * 0.4)));
-        const recentRate =
-          recentSlice.reduce((a, b) => a + b, 0) / recentSlice.length;
+        const recentRate = recentSlice.reduce((a, b) => a + b, 0) / recentSlice.length;
         const net = grossProfitUnits;
         const wilson = wilsonLower(wins, samples, 1.28);
         const sustainedRate = wins > 0 ? sustainedWins / wins : 0;
@@ -1289,7 +1271,6 @@ function backtestStrategies(candles, windowSize = BANK_WINDOW) {
   return results;
 }
 
-// 3.4 SIMULAÇÃO MONTE CARLO ANCORADA (src/core/scenario.js)
 function simulatePattern(candles, strategyKey, direction, tfSec, ctx, entryPlan, windowCandles) {
   const meta = STRATEGY_META[strategyKey];
   const thesis = meta.thesis;
@@ -1301,7 +1282,7 @@ function simulatePattern(candles, strategyKey, direction, tfSec, ctx, entryPlan,
   for (let i = 1; i < last24.length; i++) {
     moves.push((last24[i].close - last24[i - 1].close) / atr);
   }
-  if (!moves.length) moves.push(0.1 * direction);
+  if (!moves.length) moves.push(0.12 * direction);
 
   const last14Ranges = candles
     .slice(-14)
@@ -1326,18 +1307,18 @@ function simulatePattern(candles, strategyKey, direction, tfSec, ctx, entryPlan,
   const rng = mulberry32(fnv1a(seedStr));
 
   const tiltMap = {
-    continuation: 0.17,
-    pullback: 0.15,
-    breakout: 0.21,
-    zone: 0.19,
-    reversal: 0.18,
-    exhaustion: 0.22,
+    continuation: 0.19,
+    pullback: 0.17,
+    breakout: 0.22,
+    zone: 0.2,
+    reversal: 0.19,
+    exhaustion: 0.23,
   };
-  const baseTilt = tiltMap[thesis] || 0.17;
+  const baseTilt = tiltMap[thesis] || 0.18;
   const recentDrift = clamp(ctx.slopeNorm * 0.25, -0.7, 0.7);
   const emaPull = (ctx.ema9 - lastClose) / atr;
 
-  const modesToTest = entryPlan && entryPlan.mode ? [entryPlan.mode] : ['market', 'zone'];
+  const chosenMode = entryPlan && entryPlan.mode ? entryPlan.mode : 'market';
   const horizonsToTest = windowCandles
     ? [windowCandles]
     : Array.from(new Set([...meta.expirations, 1, 2, 3])).slice(0, 3);
@@ -1369,10 +1350,10 @@ function simulatePattern(candles, strategyKey, direction, tfSec, ctx, entryPlan,
 
       let retestTerm = 0;
       if (t === 0) {
-        if (thesis === 'pullback') retestTerm = -direction * 0.22;
-        else if (thesis === 'zone') retestTerm = -direction * 0.28;
-        else if (thesis === 'reversal') retestTerm = -direction * 0.18;
-        else if (thesis === 'exhaustion') retestTerm = -direction * 0.24;
+        if (thesis === 'pullback') retestTerm = -direction * 0.2;
+        else if (thesis === 'zone') retestTerm = -direction * 0.24;
+        else if (thesis === 'reversal') retestTerm = -direction * 0.16;
+        else if (thesis === 'exhaustion') retestTerm = -direction * 0.2;
       }
 
       const tiltMult = thesis === 'breakout' && t === 0 ? 0 : thesis === 'breakout' ? 1.15 : 1.0;
@@ -1388,12 +1369,8 @@ function simulatePattern(candles, strategyKey, direction, tfSec, ctx, entryPlan,
         nextClose = lastClose + (clampedDev + (devAtr - clampedDev) * 0.4) * atr;
       }
 
-      const hi =
-        Math.max(nextOpen, nextClose) +
-        avgUpWick * atr * (0.6 + rng() * 0.8);
-      const lo =
-        Math.min(nextOpen, nextClose) -
-        avgLoWick * atr * (0.6 + rng() * 0.8);
+      const hi = Math.max(nextOpen, nextClose) + avgUpWick * atr * (0.6 + rng() * 0.8);
+      const lo = Math.min(nextOpen, nextClose) - avgLoWick * atr * (0.6 + rng() * 0.8);
 
       pathCandles.push({ open: nextOpen, close: nextClose, high: hi, low: lo });
       p = nextClose;
@@ -1411,14 +1388,14 @@ function simulatePattern(candles, strategyKey, direction, tfSec, ctx, entryPlan,
     const zonePrice =
       entryPlan && typeof entryPlan.zonePrice === 'number'
         ? entryPlan.zonePrice
-        : lastClose - direction * 0.75 * atr;
+        : lastClose - direction * 0.65 * atr;
 
     for (const path of subset) {
       let entryIdx = 0;
       let entryPx = path[0].open;
 
       if (mode === 'market') {
-        entryPx = path[0].open - direction * 0.04 * atr;
+        entryPx = path[0].open - direction * 0.03 * atr;
         entryIdx = 0;
       } else {
         let filled = false;
@@ -1472,23 +1449,13 @@ function simulatePattern(candles, strategyKey, direction, tfSec, ctx, entryPlan,
     };
   }
 
-  const chosenMode = modesToTest[0];
   let bestTrain = null;
-
   for (const h of horizonsToTest) {
     const tr = evalCombo(trainPaths, chosenMode, h);
-    if (tr.entries < 32) continue;
-    if (chosenMode === 'zone' && tr.fillRate < 0.35) continue;
-
-    if (!bestTrain) {
+    if (tr.entries < 24) continue;
+    if (chosenMode === 'zone' && tr.fillRate < 0.25) continue;
+    if (!bestTrain || tr.wilson > bestTrain.wilson) {
       bestTrain = tr;
-    } else {
-      const betterWilson = tr.wilson > bestTrain.wilson + 0.015;
-      const enoughHoldout = tr.entries >= 50 && bestTrain.entries < 50;
-      const higherProb = tr.prob > bestTrain.prob;
-      if (betterWilson || enoughHoldout || (Math.abs(tr.wilson - bestTrain.wilson) <= 0.015 && (higherProb || h < bestTrain.horizon))) {
-        bestTrain = tr;
-      }
     }
   }
 
@@ -1502,51 +1469,40 @@ function simulatePattern(candles, strategyKey, direction, tfSec, ctx, entryPlan,
       probability: fallbackEval.prob,
       windowTested: false,
       entries: fallbackEval.entries,
-      reason: 'Amostra de treino/zona insuficiente na simulação Monte Carlo.',
+      reason: 'Amostra insuficiente na simulação Monte Carlo.',
     };
   }
 
   const ho = evalCombo(holdoutPaths, chosenMode, bestTrain.horizon);
   const windowTested = !windowCandles || bestTrain.horizon === windowCandles;
-  const ok = ho.entries >= 20 && windowTested && ho.prob >= MIN_PROBABILITY;
+  const ok = ho.entries >= 15 && windowTested && ho.prob >= MIN_PROBABILITY;
 
   return {
     ok,
     mode: chosenMode,
     horizon: bestTrain.horizon,
-    zonePrice:
-      chosenMode === 'zone'
-        ? entryPlan && typeof entryPlan.zonePrice === 'number'
-          ? entryPlan.zonePrice
-          : lastClose - direction * 0.75 * atr
-        : null,
     probability: ho.prob,
     windowTested,
     entries: ho.entries,
     wins: ho.wins,
     reason: ok
       ? `Simulação aprovada (${ho.prob}% no holdout).`
-      : !windowTested
-        ? `Janela ${windowCandles}v não validada na simulação.`
-        : ho.entries < 20
-          ? `Holdout abaixo do mínimo (${ho.entries}/20 entradas).`
-          : `Probabilidade simulada (${ho.prob}%) abaixo do piso de ${MIN_PROBABILITY}%.`,
+      : `Probabilidade simulada (${ho.prob}%) abaixo do piso de ${MIN_PROBABILITY}%.`,
   };
 }
 
-// 4.4 CONJUNTO DE VELAS + 4.6 FILTRO PROFISSIONAL + 4.5 CONSENSO PONDERADO
-function evaluateCandleSetAndConsensus(candles, ctx, regime, winner, backtestMap, simResult, visionInfo, lastClosedAt) {
+function buildCandleSetDiagnosis(candles, ctx, regime, winner, backtestMap, visionInfo, lastClosedAt) {
   const n = candles.length;
   const atr = ctx.avgRange;
   const c0 = candles[n - 1];
   const p0 = candleParts(c0);
   const meta = STRATEGY_META[winner.key];
-  const dir = winner.direction;
+  const dir = winner.direction || (p0.dir !== 0 ? p0.dir : 1);
 
   const recent10 = candles.slice(-10);
   const hi10 = Math.max(...recent10.map((x) => x.high));
   const lo10 = Math.min(...recent10.map((x) => x.low));
-  const compression = (hi10 - lo10) / atr;
+  const displacementAtr = (hi10 - lo10) / atr;
 
   let overlaps = 0;
   for (let i = 1; i < recent10.length; i++) {
@@ -1556,102 +1512,64 @@ function evaluateCandleSetAndConsensus(candles, ctx, regime, winner, backtestMap
     const union = Math.max(1e-9, Math.max(a.high, b.high) - Math.min(a.low, b.low));
     overlaps += inter / union;
   }
-  const overlapRatio = overlaps / Math.max(1, recent10.length - 1);
+  const overlapPct = Math.round((overlaps / Math.max(1, recent10.length - 1)) * 100);
+  const efficiencyPct = Math.round(
+    clamp(Math.abs(c0.close - candles[Math.max(0, n - 6)].close) / Math.max(1e-9, atr * 5), 0, 1) * 100
+  );
 
-  const bodyRatio0 = p0.body / p0.range;
-  const isContinuation = meta.behavior === 'continuation';
+  const bodyPct = Math.round((p0.body / p0.range) * 100);
+  const upWickPct = Math.round((p0.upperWick / p0.range) * 100);
+  const loWickPct = Math.round((p0.lowerWick / p0.range) * 100);
+
   const macroScore =
     regime.key === 'trend' && ctx.trendDir === dir
-      ? 30
-      : regime.key === 'range' && (dir === 1 ? ctx.distToSupportAtr <= 1.2 : ctx.distToResistanceAtr <= 1.2)
-        ? 22
-        : regime.key === 'range'
-          ? 16
-          : ctx.trendDir === -dir
-            ? 8
-            : 14;
-
-  const propScore =
-    overlapRatio >= 0.75 && compression <= 0.85
-      ? 0
-      : bodyRatio0 >= 0.45 && compression >= 1.1
-        ? 25
-        : bodyRatio0 >= 0.3
-          ? 18
-          : 10;
-
-  const trigScore = p0.dir === dir ? 25 : bodyRatio0 <= 0.08 ? 4 : p0.dir === 0 ? 10 : 0;
+      ? 28
+      : regime.key === 'range'
+        ? 18
+        : ctx.trendDir === -dir
+          ? 10
+          : 15;
+  const propScore = overlapPct >= 78 && displacementAtr <= 0.85 ? 4 : bodyPct >= 45 ? 18 : 13;
+  const trigScore = p0.dir === dir ? 17 : bodyPct <= 8 ? 3 : 8;
   const bankItem = backtestMap[winner.key];
   const histScore =
     bankItem && bankItem.eligible && n >= MIN_BANK_CANDLES
-      ? Math.round((bankItem.score / 100) * 20)
-      : 10;
+      ? Math.round((bankItem.score / 100) * 16)
+      : 8;
 
   const candleSetScore = clamp(macroScore + propScore + trigScore + histScore, 0, 100);
-  const blockReasons = [];
+  const suggestedExp =
+    bodyPct <= 10 || overlapPct >= 75
+      ? 1
+      : winner.key === 'engulf' || winner.key === 'impulseEngulf'
+        ? 2
+        : meta.behavior === 'reaction'
+          ? 1
+          : 2;
 
-  if (overlapRatio >= 0.75 && compression <= 0.85) {
-    blockReasons.push('Zona travada crítica (alta sobreposição e compressão).');
-  }
-  if (p0.dir === 0 && bodyRatio0 <= 0.08) {
-    blockReasons.push('Vela de gatilho neutra sem corpo (mercado parado).');
-  }
-  if (p0.dir === -dir && bodyRatio0 >= 0.6 && meta.entryMode === 'market') {
-    blockReasons.push('Gatilho forte contra a direção sem zona de retomada.');
-  }
-  if (isContinuation && ctx.trendDir === -dir && ctx.trendStrength >= 0.75) {
-    blockReasons.push('Estrutura contra a direção para estratégia de continuação.');
-  }
-  if (candleSetScore < 40) {
-    blockReasons.push('Score estrutural do conjunto abaixo de 40.');
-  }
-
+  const softAlerts = [];
   const minSetScore = winner.qualityOk ? VALIDATED_CONFLUENCE_MIN : MIN_CONFLUENCE_SCORE;
   if (candleSetScore < minSetScore) {
-    blockReasons.push(
-      `Score do conjunto (${candleSetScore}) abaixo do piso (${minSetScore}).`
-    );
+    softAlerts.push(`score de confluência ${candleSetScore}/100 abaixo do piso de ${minSetScore} — registro`);
+  }
+  if (overlapPct >= 65) {
+    softAlerts.push(`sobreposição de ${overlapPct}% nas últimas velas — registro`);
   }
 
-  if (blockReasons.length > 0) {
-    return {
-      ok: false,
-      reason: blockReasons[0],
-      candleSetScore,
-      agreement: 0,
-      pillars: [],
-    };
+  let hardBlockReason = null;
+  if (overlapPct >= 80 && displacementAtr <= 0.8) {
+    hardBlockReason = 'Zona travada crítica (alta sobreposição e baixa amplitude).';
+  } else if (p0.dir === 0 && bodyPct <= 8) {
+    hardBlockReason = 'Vela de gatilho neutra sem corpo.';
+  } else if (candleSetScore < 38) {
+    hardBlockReason = 'Score do conjunto abaixo do mínimo estrutural.';
   }
 
-  // Filtro profissional (severidade x relevância >= 0,55, ou critérios duros)
   let flips6 = 0;
-  const last6 = candles.slice(-6);
-  let prevD = 0;
-  for (const c of last6) {
-    const d = c.close > c.open ? 1 : c.close < c.open ? -1 : 0;
-    if (d !== 0 && prevD !== 0 && d !== prevD) flips6++;
-    if (d !== 0) prevD = d;
-  }
-
-  const oppWickRatio = dir === 1 ? p0.upperWick / p0.range : p0.lowerWick / p0.range;
-  const emaDistAtr = Math.abs(c0.close - ctx.ema9) / atr;
-  const antiReversal =
-    oppWickRatio >= 0.55 ||
-    bodyRatio0 < 0.15 ||
-    (emaDistAtr >= 2.8 && winner.key !== 'pullback' && winner.key !== 'emaPullback');
-
-  const hardIssues = [];
-  if (flips6 >= 5) hardIssues.push('Leitura vela a vela instável (>= 5 alternâncias).');
-  if (antiReversal) hardIssues.push('Armadilha de virada no fechamento da vela.');
-
-  if (hardIssues.length > 0) {
-    return {
-      ok: false,
-      reason: hardIssues[0],
-      candleSetScore,
-      agreement: 0,
-      pillars: [],
-    };
+  for (let i = Math.max(1, n - 6); i < n; i++) {
+    const dPrev = candles[i - 1].close > candles[i - 1].open ? 1 : candles[i - 1].close < candles[i - 1].open ? -1 : 0;
+    const dCur = candles[i].close > candles[i].open ? 1 : candles[i].close < candles[i].open ? -1 : 0;
+    if (dPrev !== 0 && dCur !== 0 && dPrev !== dCur) flips6++;
   }
 
   const isIdle = Boolean(lastClosedAt && Date.now() - lastClosedAt >= IDLE_STRICT_MS);
@@ -1663,85 +1581,63 @@ function evaluateCandleSetAndConsensus(candles, ctx, regime, winner, backtestMap
     {
       name: 'Leitura vela a vela',
       ok: p0.dir === dir || p0.dir === 0,
-      weight: p0.dir === 0 ? 0.4 : isReaction ? 0.25 : 1.0,
+      weight: p0.dir === 0 ? 0.35 : isReaction ? 0.25 : 0.85,
     },
     {
       name: 'Tendência/inclinação',
       ok: trendAgrees,
-      weight:
-        winner.key === 'reversal' || winner.key === 'rsiExtreme' || winner.key === 'bollinger'
-          ? 0.15
-          : winner.key === 'structural'
-            ? 0.2
-            : winner.key === 'pinbar'
-              ? 0.25
-              : winner.key === 'engulf' || winner.key === 'impulseEngulf'
-                ? 0.35
-                : 1.0,
+      weight: isReaction ? 0.2 : 0.75,
     },
     {
       name: 'Regime de mercado',
       ok: winner.regimeFit,
-      weight: winner.regimeFit ? 1.0 : 0.45,
+      weight: winner.regimeFit ? 0.9 : 0.45,
     },
     {
       name: 'Visão / leitura de origem',
       ok: visionInfo.ok,
-      weight: state.fromImage ? 1.0 : 0.4,
-    },
-    {
-      name: 'Simulação Monte Carlo',
-      ok: simResult.ok && simResult.probability >= MIN_PROBABILITY,
-      weight: 1.0,
+      weight: state.fromImage ? 0.9 : 0.4,
     },
   ];
 
   let okSum = 0;
   let totalSum = 0;
   let blockingFail = null;
-
   for (const pil of pillars) {
     totalSum += pil.weight;
-    if (pil.ok) {
-      okSum += pil.weight;
-    } else if (pil.weight >= PILLAR_BLOCK_WEIGHT && !blockingFail) {
+    if (pil.ok) okSum += pil.weight;
+    else if (pil.weight >= PILLAR_BLOCK_WEIGHT && !blockingFail) {
       blockingFail = `Pilar bloqueante: ${pil.name}.`;
     }
   }
 
-  // 2 gates com crédito fixo 2 no denominador
   const agreement = (okSum + 2) / (totalSum + 2);
-  if (blockingFail) {
-    return {
-      ok: false,
-      reason: blockingFail,
-      candleSetScore,
-      agreement: Math.round(agreement * 100),
-      pillars,
-    };
-  }
+  const proApproved = flips6 < 5 && !hardBlockReason;
+  const ok = !hardBlockReason && proApproved && !blockingFail && agreement >= reqAgreement;
 
-  if (agreement < reqAgreement) {
-    return {
-      ok: false,
-      reason: `Consenso (${Math.round(agreement * 100)}%) abaixo do exigido (${Math.round(reqAgreement * 100)}%).`,
-      candleSetScore,
-      agreement: Math.round(agreement * 100),
-      pillars,
-    };
+  let reason = 'Aprovado no conjunto e no consenso V41.';
+  if (hardBlockReason) reason = hardBlockReason;
+  else if (!proApproved) reason = 'Leitura vela a vela instável no fechamento.';
+  else if (blockingFail) reason = blockingFail;
+  else if (agreement < reqAgreement) {
+    reason = `Consenso (${Math.round(agreement * 100)}%) abaixo do exigido (${Math.round(reqAgreement * 100)}%).`;
   }
 
   return {
-    ok: true,
-    reason: 'Aprovado no conjunto, filtro profissional e consenso V41.',
+    ok,
+    reason,
     candleSetScore,
+    suggestedExp,
     agreement: Math.round(agreement * 100),
     isIdle,
-    pillars,
+    verdictLabel: ok ? 'APROVADO' : 'BLOQUEADO',
+    structureText: `${regime.label}; EMA 9 ${ctx.ema9 >= ctx.ema21 ? '>' : '<'} EMA 21; suporte ${formatPrice(ctx.support, state.pair)} · resistência ${formatPrice(ctx.resistance, state.pair)}.`,
+    proportionText: `Eficiência ${efficiencyPct}%; deslocamento ${displacementAtr.toFixed(2)} ATR; sobreposição ${overlapPct}%.`,
+    triggerText: `${meta.behavior === 'continuation' ? 'Continuação' : 'Reação'} · corpo ${bodyPct}% · pavio sup ${upWickPct}% · pavio inf ${loWickPct}%.`,
+    softAlerts,
   };
 }
 
-// 1.3 PIPELINE COMPLETO DE evaluate() (src/core/decision.js)
 function evaluateEngine() {
   const candles = state.candles;
   if (candles.length < MIN_CANDLES) {
@@ -1749,9 +1645,10 @@ function evaluateEngine() {
       status: 'AGUARDAR',
       reason: `Aguardando velas (${candles.length}/${MIN_CANDLES}).`,
       strategies: [],
-      backtest: {},
+      closest: null,
+      regime: { key: 'locked', label: 'Aguardando velas', tradeable: false },
+      candleSet: null,
       simulation: null,
-      consensus: null,
     };
   }
 
@@ -1761,61 +1658,85 @@ function evaluateEngine() {
   const backtestMap = backtestStrategies(candles, BANK_WINDOW);
 
   const visionInfo = state.fromImage
-    ? {
-        ok: state.visionConfidence >= 55 && candles.length >= MIN_CANDLES,
-        confidence: state.visionConfidence,
-      }
-    : {
-        ok: candles.length >= MIN_CANDLES,
-        confidence: 86,
-      };
+    ? { ok: state.visionConfidence >= 55 && candles.length >= MIN_CANDLES, confidence: state.visionConfidence }
+    : { ok: candles.length >= MIN_CANDLES, confidence: 86 };
+
+  const rankedAll = [...rawStrategies].sort((a, b) => b.score - a.score);
+  const closest = rankedAll[0] || null;
+  const referenceWinner = closest || {
+    key: 'emaPullback',
+    name: STRATEGY_META.emaPullback.name,
+    family: 'pullback',
+    direction: ctx.trendDir || 1,
+    score: 50,
+    qualityOk: false,
+    regimeFit: true,
+  };
+
+  const lastClosedAt = state.history.length ? state.history[0].closedAt : null;
+  const candleSetDiag = buildCandleSetDiagnosis(
+    candles,
+    ctx,
+    regime,
+    referenceWinner,
+    backtestMap,
+    visionInfo,
+    lastClosedAt
+  );
 
   if (!regime.tradeable) {
     return {
       status: 'AGUARDAR',
-      reason: regime.reason,
+      reason: `AGUARDAR — ${regime.reason}`,
       regime,
       strategies: rawStrategies,
+      closest,
       backtest: backtestMap,
+      candleSet: candleSetDiag,
       simulation: null,
-      consensus: null,
     };
   }
 
-  // Filtra estratégias válidas e sem conflito entre direções opostas
-  const validStrats = rawStrategies.filter((s) => s.status === 'valid' && (s.direction === 1 || s.direction === -1));
-  if (!validStrats.length) {
-    const closest = [...rawStrategies].sort((a, b) => b.score - a.score)[0];
+  // Aceita estratégias válidas ou próximas com score >= 62 quando não há bloqueio duro
+  const candidates = rawStrategies.filter(
+    (s) =>
+      (s.direction === 1 || s.direction === -1) &&
+      (s.status === 'valid' || (s.status === 'near' && s.score >= 62))
+  );
+
+  if (!candidates.length) {
     return {
       status: 'AGUARDAR',
-      reason: closest
-        ? `Nenhuma estratégia validada. Mais próxima: ${closest.name} (${closest.score} pts — ${closest.reason}).`
-        : 'Nenhuma estratégia validada no momento.',
+      reason: 'AGUARDAR — Cenário sem oportunidade clara. Nenhuma das estratégias fechou estrutura válida.',
       regime,
       strategies: rawStrategies,
+      closest,
       backtest: backtestMap,
+      candleSet: candleSetDiag,
       simulation: null,
-      consensus: null,
     };
   }
 
-  const hasUp = validStrats.some((s) => s.direction === 1);
-  const hasDown = validStrats.some((s) => s.direction === -1);
+  const validOnly = candidates.filter((s) => s.status === 'valid');
+  const pool = validOnly.length ? validOnly : candidates;
+  const hasUp = pool.some((s) => s.direction === 1);
+  const hasDown = pool.some((s) => s.direction === -1);
+
   if (hasUp && hasDown) {
     return {
       status: 'AGUARDAR',
-      reason: 'Conflito entre estratégias de COMPRA e VENDA no mesmo ciclo.',
+      reason: 'AGUARDAR — Conflito entre estratégias de COMPRA e VENDA no mesmo ciclo.',
       regime,
       strategies: rawStrategies,
+      closest,
       backtest: backtestMap,
+      candleSet: candleSetDiag,
       simulation: null,
-      consensus: null,
     };
   }
 
-  // Deduplica por família: se família tiver direções opostas, descarta o grupo
   const byFamily = new Map();
-  for (const s of validStrats) {
+  for (const s of pool) {
     if (!byFamily.has(s.family)) byFamily.set(s.family, []);
     byFamily.get(s.family).push(s);
   }
@@ -1832,16 +1753,16 @@ function evaluateEngine() {
   if (!familyChampions.length) {
     return {
       status: 'AGUARDAR',
-      reason: 'Conflito interno dentro das famílias de estratégias.',
+      reason: 'AGUARDAR — Conflito interno dentro das famílias de estratégias.',
       regime,
       strategies: rawStrategies,
+      closest,
       backtest: backtestMap,
+      candleSet: candleSetDiag,
       simulation: null,
-      consensus: null,
     };
   }
 
-  // Score combinado: 60% ao vivo + 40% banco (quando >= 40 velas e elegível)
   const bankWeight = candles.length >= MIN_BANK_CANDLES ? 0.4 : 0;
   const liveWeight = 1 - bankWeight;
 
@@ -1867,8 +1788,7 @@ function evaluateEngine() {
   const meta = STRATEGY_META[winner.key];
   const lastClose = candles[candles.length - 1].close;
 
-  // Ajuste de janela (1..3 velas) e margem de tempo na vela atual
-  let windowCandles = clamp(winner.horizonHint || 1, 1, 3);
+  let windowCandles = clamp(winner.horizonHint || candleSetDiag.suggestedExp || 1, 1, 3);
   const nowSec = Math.floor(Date.now() / 1000);
   const secInCandle = nowSec % state.tf.sec;
   const remainingRatio = (state.tf.sec - secInCandle) / state.tf.sec;
@@ -1900,39 +1820,39 @@ function evaluateEngine() {
     windowCandles
   );
 
-  if (!simResult.ok || simResult.probability < MIN_PROBABILITY) {
-    return {
-      status: 'AGUARDAR',
-      reason: simResult.reason || 'Reprovado no gate da simulação Monte Carlo.',
-      regime,
-      strategies: rawStrategies,
-      backtest: backtestMap,
-      simulation: simResult,
-      consensus: null,
-    };
-  }
-
-  const lastClosedAt = state.history.length ? state.history[0].closedAt : null;
-  const consensus = evaluateCandleSetAndConsensus(
+  const winnerDiag = buildCandleSetDiagnosis(
     candles,
     ctx,
     regime,
     winner,
     backtestMap,
-    simResult,
     visionInfo,
     lastClosedAt
   );
 
-  if (!consensus.ok) {
+  if (!simResult.ok || simResult.probability < MIN_PROBABILITY) {
     return {
       status: 'AGUARDAR',
-      reason: consensus.reason,
+      reason: `AGUARDAR — ${simResult.reason || 'Simulação abaixo do piso.'}`,
       regime,
       strategies: rawStrategies,
+      closest: winner,
       backtest: backtestMap,
+      candleSet: winnerDiag,
       simulation: simResult,
-      consensus,
+    };
+  }
+
+  if (!winnerDiag.ok) {
+    return {
+      status: 'AGUARDAR',
+      reason: `AGUARDAR — ${winnerDiag.reason}`,
+      regime,
+      strategies: rawStrategies,
+      closest: winner,
+      backtest: backtestMap,
+      candleSet: winnerDiag,
+      simulation: simResult,
     };
   }
 
@@ -1943,9 +1863,10 @@ function evaluateEngine() {
     status: 'SINAL',
     regime,
     strategies: rawStrategies,
+    closest: winner,
     backtest: backtestMap,
+    candleSet: winnerDiag,
     simulation: simResult,
-    consensus,
     signal: {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       pair: state.pair.value,
@@ -1960,7 +1881,7 @@ function evaluateEngine() {
       windowCandles,
       probability: simResult.probability,
       combinedScore: Math.round(winner.combinedScore),
-      agreement: consensus.agreement,
+      agreement: winnerDiag.agreement,
       entryAtMs: nextCandleOpenMs,
       closeAtMs,
       openedAt: Date.now(),
@@ -1973,7 +1894,6 @@ function evaluateEngine() {
   };
 }
 
-// 1.4 CONTROLE DE ORÇAMENTO E OPERAÇÃO ATIVA (src/app.js)
 function maybeActivateSignal(decision) {
   state.lastDecision = decision;
   if (state.activeSignal && !state.activeSignal.settled) {
@@ -2110,35 +2030,78 @@ function renderPanels() {
   const dec = state.lastDecision;
   const active = state.activeSignal;
   const signalPanel = $('signalPanel');
+  const closestBox = $('closestReadBox');
+  const regimeEl = $('regimeLabel');
+  const setBox = $('candleSetBox');
 
   if (signalPanel) {
     if (active && !active.settled) {
       const color = active.direction === 'COMPRA' ? '#10b981' : '#ef4444';
       const remSec = Math.max(0, Math.ceil((active.closeAtMs - Date.now()) / 1000));
       signalPanel.innerHTML = `
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
-          <span style="font-size:12px;opacity:.78;">SINAL ATIVO · ${active.pair} (${active.tf})</span>
-          <span style="padding:2px 8px;border-radius:999px;font-size:12px;font-weight:700;background:${color}22;color:${color};">${active.probability}% · ${remSec}s</span>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+          <span style="padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;background:${color}22;color:${color};">${active.direction}</span>
+          <span style="font-size:12px;font-weight:700;color:${color};">${active.probability}% · ${remSec}s</span>
         </div>
-        <strong style="font-size:22px;color:${color};">${active.direction}</strong>
-        <div style="font-size:13px;margin-top:4px;">${active.strategyName} · Janela ${active.windowCandles}v · Modo ${active.mode}</div>
-        <div style="font-size:12px;opacity:.75;margin-top:2px;">Entrada: ${formatPrice(active.entryPrice, state.pair)} · Consenso ${active.agreement}%</div>
+        <strong style="font-size:16px;display:block;">${active.strategyName} · ${active.pair} (${active.tf})</strong>
+        <p style="margin:6px 0 0;font-size:13px;opacity:.88;">Janela ${active.windowCandles} vela(s) · Modo ${active.mode} · Entrada ${formatPrice(active.entryPrice, state.pair)}</p>
       `;
     } else if (dec) {
       signalPanel.innerHTML = `
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
-          <span style="font-size:12px;opacity:.78;">MOTOR V41 · ${state.pair.value} (${state.tf.label})</span>
-          <span style="font-size:12px;opacity:.8;">Budget: ${state.signalBudget}</span>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+          <span style="padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;background:#f59e0b22;color:#f59e0b;">AGUARDAR</span>
+          <span style="font-size:12px;opacity:.75;">sem sinal forçado · budget ${state.signalBudget}</span>
         </div>
-        <strong style="font-size:18px;color:#f59e0b;">AGUARDAR</strong>
-        <p style="margin:6px 0 0;font-size:13px;opacity:.88;">${dec.reason}</p>
-        ${
-          dec.simulation
-            ? `<p style="margin:4px 0 0;font-size:11px;opacity:.7;">Monte Carlo: ${dec.simulation.probability}% (${dec.simulation.entries || 0} holdout) · Piso ${MIN_PROBABILITY}%</p>`
-            : ''
-        }
+        <p style="margin:0;font-size:14px;font-weight:600;line-height:1.4;">${dec.reason}</p>
       `;
     }
+  }
+
+  if (closestBox && dec && dec.closest) {
+    const c = dec.closest;
+    closestBox.innerHTML = `
+      <div style="margin-top:10px;padding:10px 12px;border-radius:10px;background:rgba(15,23,42,.55);border:1px solid rgba(148,163,184,.15);">
+        <div style="font-size:11px;opacity:.7;margin-bottom:4px;">Leitura mais próxima</div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <strong style="font-size:13px;">${c.name}</strong>
+          <span style="font-size:13px;font-weight:700;color:#38bdf8;">${c.score}%</span>
+        </div>
+        <div style="font-size:12px;opacity:.82;margin-top:4px;">${c.reason}</div>
+      </div>
+    `;
+  }
+
+  if (regimeEl && dec && dec.regime) {
+    regimeEl.innerHTML = `
+      <div style="margin-top:10px;font-size:12px;opacity:.82;">
+        Cenário: <strong>${dec.regime.label}</strong>
+      </div>
+    `;
+  }
+
+  if (setBox && dec && dec.candleSet) {
+    const cs = dec.candleSet;
+    const isOk = cs.verdictLabel === 'APROVADO';
+    const borderCol = isOk ? 'rgba(16,185,129,.35)' : 'rgba(239,68,68,.35)';
+    const bgCol = isOk ? 'rgba(16,185,129,.08)' : 'rgba(127,29,29,.16)';
+    const alertsHtml = cs.softAlerts && cs.softAlerts.length
+      ? ` · avisos registrados: ${cs.softAlerts.join('; ')}`
+      : '';
+
+    setBox.innerHTML = `
+      <div style="margin-top:8px;padding:12px;border-radius:12px;background:${bgCol};border:1px solid ${borderCol};font-size:12px;line-height:1.45;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;">
+          <strong style="font-size:13px;">Conjunto de velas · ${dec.regime ? dec.regime.label : 'Análise'}</strong>
+          <strong style="font-size:13px;color:${isOk ? '#10b981' : '#f87171'};">${cs.candleSetScore}/100</strong>
+        </div>
+        <div style="font-size:11px;font-weight:700;opacity:.9;margin-bottom:6px;">
+          VEREDITO: ${cs.verdictLabel} · EXPIRAÇÃO SUGERIDA: ${cs.suggestedExp} VELA(S)
+        </div>
+        <div>• Conjunto: ${cs.structureText}</div>
+        <div>• Proporção: ${cs.proportionText}</div>
+        <div>• Gatilho: ${cs.triggerText}; consenso ${cs.agreement}%${alertsHtml}.</div>
+      </div>
+    `;
   }
 
   const stratList = $('strategyList');
@@ -2150,7 +2113,7 @@ function renderPanels() {
             ? '<span style="color:#10b981;font-weight:700;">VALID</span>'
             : s.status === 'blocked'
               ? '<span style="color:#ef4444;font-weight:700;">BLOCKED</span>'
-              : `<span style="opacity:.75;">${s.score} pts</span>`;
+              : `<span style="opacity:.8;">${s.score}%</span>`;
         return `
           <div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid rgba(148,163,184,.12);font-size:12px;">
             <div><strong>${s.name}</strong> <span style="opacity:.65;">(${s.family})</span></div>
@@ -2228,7 +2191,12 @@ function afterCandles() {
   if (state.candles.length > MAX_SERIES) {
     state.candles = state.candles.slice(-MAX_SERIES);
   }
-  if (state.activeSignal && state.activeSignal.mode === 'zone' && state.activeSignal.zoneArmed && !state.activeSignal.entered) {
+  if (
+    state.activeSignal &&
+    state.activeSignal.mode === 'zone' &&
+    state.activeSignal.zoneArmed &&
+    !state.activeSignal.entered
+  ) {
     const last = state.candles[state.candles.length - 1];
     const touched =
       state.activeSignal.dirNum === 1
